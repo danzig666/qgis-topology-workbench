@@ -173,6 +173,15 @@ class QgisTests(unittest.TestCase):
         self.assertAlmostEqual(report.issues[0].area_m2, 4)
         self.assertIsNone(report.issues[0].feature_id)
 
+    def test_gap_excludes_polygon_standing_inside(self):
+        layer = self.layer("Polygon", ["POLYGON((0 0,10 0,10 10,0 10,0 0),(1 1,1 9,9 9,9 1,1 1))",
+                                       "POLYGON((3 3,7 3,7 7,3 7,3 3),(4 4,4 5,5 5,5 4,4 4))"])
+        report = self.run_rule("gaps", layer)
+        self.assert_count(report, 2)
+        self.assertEqual(sorted(round(issue.area_m2, 6) for issue in report.issues), [1, 48])
+        layer.selectByIds([2])
+        self.assert_count(self.run_rule("gaps", layer, scope=Scope("selected")), 2)
+
     def test_gap_area_survey_feet_to_square_metres(self):
         layer = self.frame()
         layer.setCrs(QgsCoordinateReferenceSystem("EPSG:2263"))
@@ -481,6 +490,23 @@ class QgisTests(unittest.TestCase):
         self.assertIsNone(dock.task, "Background task timed out")
         self.assertIsNotNone(dock.report)
         self.assert_count(dock.report, 1)
+
+    def test_export_never_replaces_the_end_of_a_file_name(self):
+        layer = self.layer("Point", [None])
+        dock = self.open_dock(layer)
+        dock.check_finished(self.run_rule("empty", layer))
+        with tempfile.TemporaryDirectory() as folder:
+            other = Path(folder) / "errors.gpkg"
+            other.write_text("other file")
+            for name, chosen, written in (("errors.v2", "GeoPackage (*.gpkg)", "errors.v2.gpkg"),
+                                          ("errors.v2", "CSV – Excel (*.csv)", "errors.v2.csv"),
+                                          ("plain", "CSV – Excel (*.csv)", "plain.csv"),
+                                          ("full.csv", "GeoPackage (*.gpkg)", "full.csv")):
+                with patch("topology_workbench.dock.QFileDialog.getSaveFileName",
+                           return_value=(str(Path(folder) / name), chosen)):
+                    dock.export_results()
+                self.assertTrue((Path(folder) / written).exists(), written)
+            self.assertEqual(other.read_text(), "other file")
 
     def test_rule_persistence_and_ambiguous_name_rebinding(self):
         layer = self.layer("Point", ["POINT(0 0)"], name="Azonos név")

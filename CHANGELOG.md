@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2 — 2026-12-25
+
+- Fixed: the shape and area of an enclosed gap included polygons standing inside the gap.
+- Fixed: exporting to a name containing a dot (for example `errors.v2`) cut off its end and could overwrite another file without asking.
+
 ## 1.2.1 — 2026-10-07
 
 - Open Topology Workbench directly from the Vector menu, without a plugin submenu.

@@ -513,11 +513,13 @@ class WorkbenchDock(QDockWidget):
         if not path:
             return
         try:
-            if path.lower().endswith(".csv") or (not Path(path).suffix and selected_filter.startswith("CSV")):
-                path = str(Path(path).with_suffix(".csv"))
+            # Only add a missing extension: replacing the end of a name such as
+            # "errors.v2" could overwrite another file without asking.
+            if Path(path).suffix.lower() not in (".csv", ".gpkg"):
+                path += ".csv" if selected_filter.startswith("CSV") else ".gpkg"
+            if path.lower().endswith(".csv"):
                 export_csv(path, issues, self.report)
             else:
-                path = str(Path(path).with_suffix(".gpkg"))
                 export_geopackage(path, issues, self.report, self.iface.mapCanvas().mapSettings().destinationCrs(),
                                   self.project.transformContext())
             self.status.setText(tr('{0:,} issues exported: {1}', len(issues), path))

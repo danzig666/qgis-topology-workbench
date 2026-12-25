@@ -253,7 +253,8 @@ class TopologyEngine:
                         if not any(fid in primary and hole.intersects(valid[fid])
                                    for fid in index.intersects(hole.boundingBox())):
                             continue
-                    self.issue(rule, None, tr('Enclosed gap between polygons.'), hole)
+                    self.issue(rule, None, tr('Enclosed gap between polygons.'),
+                               self.without_islands(hole, valid, index))
             return
         if rule.kind == "covered":
             target_raw, target, target_index = self.load(rule.reference_id, snapshot.crs)
@@ -309,6 +310,17 @@ class TopologyEngine:
         if not geometries:
             return QgsGeometry()
         return self.operation(QgsGeometry.unaryUnion(geometries))
+
+    def without_islands(self, hole, valid, index):
+        """The uncovered part of a hole: polygons standing inside it are not a gap."""
+        islands = []
+        for fid in index.intersects(hole.boundingBox()):
+            self.checkpoint()
+            for polygon in self.polygons(valid[fid]):
+                island = QgsGeometry.fromPolygonXY(polygon[:1])
+                if hole.contains(island):
+                    islands.append(island)
+        return self.operation(hole.difference(self.union(islands))) if islands else hole
 
     @staticmethod
     def polygons(geometry):
